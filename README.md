@@ -68,7 +68,7 @@ python -m bayan clip.wav --light            # step 1 only (short clips, or faste
 ```
 ```python
 from bayan import Bayan
-b = Bayan(device="auto")                     # GPU if available, else CPU
+b = Bayan(device="auto")                     # CUDA, then Apple GPU (mps), else CPU
 text = b.transcribe_clip("clip.wav")
 rows = b.transcribe_recording("recording.wav", segments=[(3.99, 14.89), (15.96, 19.30)])
 ```
@@ -76,8 +76,33 @@ If no segments are given, a simple energy-based voice activity detector creates 
 
 Audio longer than one model chunk (about 35 s) is split by the processor at quiet points, and each chunk is decoded on its own.
 
-## CPU
-- **Hardware:** BAYAN runs on CPU and GPU. Device is chosen automatically, using float32 on CPU and bfloat16 on GPU.
+## Reproduce the Arabic table
+The `evaluate/` scripts use only public data. Test lists and the normaliser are fetched at run time from the
+[leaderboard repository](https://github.com/Natural-Language-Processing-Elm/open_universal_arabic_asr_leaderboard).
+```bash
+python evaluate/prepare_ouasr.py --out ouasr_data            # SADA needs a Kaggle API token; MASC and Casablanca come from Hugging Face
+python evaluate/run_eval.py --data ouasr_data --out ouasr_out  # BAYAN + Nano greedy baseline, resumable
+python evaluate/score.py --data ouasr_data --out ouasr_out     # corpus WER/CER + paired bootstrap CI
+```
+- **Quick check:** add `--limit-episodes 1 --sets sada` to `prepare_ouasr.py` (one SADA episode, ~10 min of audio).
+- **Expect small differences from our table:** it was produced on NVIDIA GPUs in bfloat16; CPU and Apple GPU use float32. On one SADA episode, 48 of 53 segments were word-for-word identical between the two.
+- **Not public:** the guard threshold was chosen on a private Saudi development set (see above); only that choice cannot be reproduced.
+
+## CPU and Apple silicon
+- **Hardware:** BAYAN runs on NVIDIA GPUs (bfloat16), Apple GPUs via `mps` (float32, from 0.1.1) and CPU (float32). `device="auto"` picks CUDA, then MPS, then CPU.
+- **Independent test on an Apple M3 Max** (one SADA episode, first 5 minutes: 69 segments, 238 s of speech, 670 words):
+
+  | System | WER % | Time for 238 s of speech | Memory |
+  |---|---|---|---|
+  | Nano greedy (transformers, CPU) | 36.4 | 19.3 s | 3.4 GB |
+  | Nano + BAYAN full, CPU | 33.7 | 140 s | 3.8 GB |
+  | Nano + BAYAN full, Apple GPU (mps) | 33.7 | 33 s (7.3× real time) | 3.2 GB |
+  | 2B greedy (transformers, CPU, fp32) | 33.0 | 53 s | 13.6 GB |
+  | 2B, MLX 8-bit (Apple GPU) | 33.0 | 8 s (29× real time) | 2.6 GB |
+
+  BAYAN full vs Nano greedy was significant (−2.7 points, 95% CI [−5.6, −0.1]); BAYAN full vs 2B was not (a tie). CPU and MPS texts were identical in all 69 segments.
+  **If your Mac can run 2B through MLX, that is faster than BAYAN at the same accuracy on this sample.** BAYAN is for setups limited to Nano, or without MLX.
+- **Check a new device:** `python scripts/device_check.py recording.wav --segments segments.json --devices cpu mps` prints per-stage times on each device and whether the texts match. It checks consistency, not accuracy.
 - **Speed:** on a laptop CPU (Intel Core Ultra 7 155H), 10 SADA segments (30.6 s of speech):
   - Nano: 4–7 s
   - BAYAN light (step 1 only): 4–10 s
@@ -86,6 +111,7 @@ Audio longer than one model chunk (about 35 s) is split by the processor at quie
   - Laptop timings varied up to 2× between runs.
 - **Where the full mode spends its time:** windowed re-decoding of the recording.
 - **Requirement:** load the model once per process. The first call pays a warm-up cost.
+- **Light mode on long recordings:** light mode alone gave no reliable gain in our tests or in an independent test, and costs decoding time. For recordings, use full mode; use light mode for short isolated clips.
 
 ## Requirements and caveats
 - **`torchaudio` is required** for the full mode (word timing). Without it, `transcribe_recording` raises `ImportError`; `--light` still works.

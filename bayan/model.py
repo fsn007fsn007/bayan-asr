@@ -9,7 +9,11 @@ NANO_REV = "5c711e69110b7a9759876fe2e1ad4d831ab7bdc8"
 
 def resolve_device(device="auto"):
     if device in (None, "auto"):
-        return "cuda" if torch.cuda.is_available() else "cpu"
+        if torch.cuda.is_available():
+            return "cuda"
+        if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
+            return "mps"
+        return "cpu"
     return device
 
 
@@ -20,7 +24,7 @@ class Engine:
         from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
         self.device = resolve_device(device)
         if dtype is None:
-            dtype = torch.float32 if self.device == "cpu" else torch.bfloat16
+            dtype = torch.bfloat16 if self.device == "cuda" else torch.float32
         token = token or os.environ.get("HF_TOKEN") or None
         self.language = None if language in (None, "auto") else language
         self.mode = mode

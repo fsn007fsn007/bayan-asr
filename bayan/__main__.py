@@ -22,7 +22,7 @@ def main(argv=None):
     ap.add_argument("--segments", help="JSON: list of [start,end] / {start,end}, or {\"segments\"|\"turns\": [...]} (seconds, relative to AUDIO)")
     ap.add_argument("--light", action="store_true", help="FB2D per segment only (no C2 / guard)")
     ap.add_argument("--clip", action="store_true", help="treat AUDIO as one short isolated clip (FB2D only)")
-    ap.add_argument("--device", default="auto", choices=["cpu", "cuda", "auto"])
+    ap.add_argument("--device", default="auto", choices=["cpu", "cuda", "mps", "auto"])
     ap.add_argument("--language", default="ar", help="ar | auto")
     ap.add_argument("--mode", default="clean", choices=["clean", "verbatim"])
     ap.add_argument("--out", help="write JSON here (default: stdout)")
