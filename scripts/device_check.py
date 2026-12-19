@@ -1,13 +1,17 @@
 """Compare BAYAN on two devices (default: cpu vs mps) on one recording: same text? how fast?
 
-    python scripts/device_check.py AUDIO.wav [--segments segs.json] [--devices cpu mps]
+    python scripts/device_check.py AUDIO.wav --segments segs.json [--devices cpu mps]
 
+Pass --segments (JSON list of [start_s, end_s]) with your reference segmentation: without it the built-in energy VAD
+is used, which is not part of the evaluated method. This checks CONSISTENCY across devices (same text? how fast?),
+not accuracy; for WER use evaluate/ (see README).
 Prints per-stage wall seconds per device, and whether the final texts match.
 Small differences between devices are possible (different float kernels); please report them.
 """
 import argparse, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from bayan import Bayan
+from bayan.pipeline import load_audio, SR
 
 ap = argparse.ArgumentParser()
 ap.add_argument("audio")
@@ -19,7 +23,7 @@ segs = json.load(open(a.segments)) if a.segments else None
 out = {}
 for dev in a.devices:
     t0 = time.perf_counter(); b = Bayan(device=dev); load = time.perf_counter() - t0
-    b.transcribe_recording(a.audio, segments=segs, light=True)          # warm-up
+    b.transcribe_clip(load_audio(a.audio)[:10 * SR])                    # short warm-up (first 10 s)
     t0 = time.perf_counter(); res = b.transcribe_recording(a.audio, segments=segs); wall = time.perf_counter() - t0
     texts = [r["text"] if isinstance(r, dict) else r for r in res]
     out[dev] = texts

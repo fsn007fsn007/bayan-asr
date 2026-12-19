@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bayan-asr"
-version = "0.1.1"
+version = "0.1.2"
 description = "BAYAN: a training-free decoding layer (FB2D beam-2, C2 windowing, G6 damage guard) on top of the frozen Cohere Transcribe 2.0 Nano ASR model."
 readme = "README.md"
 license = { text = "Apache-2.0" }

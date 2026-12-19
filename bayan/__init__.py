@@ -4,4 +4,4 @@ _os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")  # Apple GPU: run any
 from .pipeline import Bayan
 
 __all__ = ["Bayan"]
-__version__ = "0.1.1"
+__version__ = "0.1.2"
