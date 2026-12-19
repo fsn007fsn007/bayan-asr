@@ -68,14 +68,15 @@ python -m bayan clip.wav --light            # step 1 only (short clips, or faste
 ```
 ```python
 from bayan import Bayan
-b = Bayan(device="auto")                     # GPU if available, else CPU
+b = Bayan(device="auto")                     # CUDA, then Apple GPU (mps), else CPU
 text = b.transcribe_clip("clip.wav")
 rows = b.transcribe_recording("recording.wav", segments=[(3.99, 14.89), (15.96, 19.30)])
 ```
 If no segments are given, a simple energy-based voice activity detector creates them. That detector is a convenience and was not part of the evaluated method.
 
-## CPU
-- **Hardware:** BAYAN runs on CPU and GPU. Device is chosen automatically, using float32 on CPU and bfloat16 on GPU.
+## CPU and Apple silicon
+- **Hardware:** BAYAN runs on NVIDIA GPUs (bfloat16), Apple GPUs via `mps` (float32, new in 0.1.1, **not yet benchmarked by us**) and CPU (float32). `device="auto"` picks CUDA, then MPS, then CPU.
+- **Check a new device:** `python scripts/device_check.py recording.wav --devices cpu mps` prints per-stage times on each device and whether the texts match.
 - **Speed:** on a laptop CPU (Intel Core Ultra 7 155H), 10 SADA segments (30.6 s of speech):
   - Nano: 4–7 s
   - BAYAN light (step 1 only): 4–10 s
@@ -84,6 +85,7 @@ If no segments are given, a simple energy-based voice activity detector creates 
   - Laptop timings varied up to 2× between runs.
 - **Where the full mode spends its time:** windowed re-decoding of the recording.
 - **Requirement:** load the model once per process. The first call pays a warm-up cost.
+- **Light mode on long recordings:** light mode alone gave no reliable gain in our tests or in an independent test, and costs decoding time. For recordings, use full mode; use light mode for short isolated clips.
 
 ## Requirements and caveats
 - **`torchaudio` is required.** Without it, word timing fails silently and windowed words are assigned to the wrong segments.
